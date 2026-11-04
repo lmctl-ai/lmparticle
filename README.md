@@ -68,12 +68,13 @@ any command from the gallery, or run a local file:
 ```sh
 lmctl https://raw.githubusercontent.com/lmctl-ai/lmparticle/main/examples/visual/backscatter_peak.lms
 lmscript examples/visual/backscatter_peak.lms           # from a checkout
-LMPARTICLE_TEST_NETWORK=1 examples/render-all.sh        # regenerate every docs/images file
+examples/render-all.sh  # regenerate images with compatible lmplot/lmcad/lmdraw on PATH
 ```
 
-The `install=` bindings fetch released hosts (lmparticle, [lmplot](https://github.com/lmctl-ai/lmplot),
-[lmdraw](https://github.com/lmctl-ai/lmdraw), [lmcad](https://github.com/lmctl-ai/lmcad); Linux binaries require dynamic glibc >= 2.35, Ubuntu 22.04+); binaries on `PATH` take
-priority. Every example runs from an empty working directory and writes its images under `docs/images/` there.
+The `install=` binding fetches released lmparticle; binaries on `PATH` take priority.
+Rendering requires compatible [lmplot](https://github.com/lmctl-ai/lmplot),
+[lmdraw](https://github.com/lmctl-ai/lmdraw), and [lmcad](https://github.com/lmctl-ai/lmcad)
+binaries already on `PATH`. Release Linux binaries target glibc >= 2.35 (Ubuntu 22.04+). Every example runs from an empty working directory and writes its images under `docs/images/` there.
 GitHub rate-limits anonymous release lookups (60 per hour): export a `GITHUB_TOKEN` if `install` reports HTTP 403.
 
 ```
@@ -88,8 +89,8 @@ let r = rad.simulation(g, s).plane("exit", "z", 1.0).seed(1).run(200000);
 rad.print("uncollided " + str(r.plane_uncollided("exit")) + " +- " + str(r.plane_uncollided_err("exit")));
 rad.assert_close(r.plane_uncollided("exit"), pow(2.718281828459045, -pb.mu(0.662)), 0.005);   # exp(-mu x)
 end _lmcode_
-savedsl(p, "shield.dslb");
-system ${dsl_cli(p)} --lmcode shield.dslb;
+r = run_lmcode(p);
+require(r.ok, json_stringify(r));
 ```
 
 `lmscript shield.lms` finds `lmparticle` on `PATH` or downloads the release binary for your platform on
@@ -124,7 +125,7 @@ All tallies are per source photon with the standard error of the mean. Physics, 
 [durable-memory/04-schema-v0.md](durable-memory/04-schema-v0.md). The host stops with exit 3 instead of
 exhausting memory: `LMPARTICLE_MAX_MEMORY_MB` (default 4096) is the budget.
 
-Combine it with other hosts in one script: several `_dsl_` blocks, one per host. The gallery examples simulate
+Combine it with other hosts in one script: several `_lmcode_` blocks, one per host. The gallery examples simulate
 with lmparticle, then draw with lmplot (curves, spectra, multi-panel figures, GIF frames), lmdraw (layouts and
 annotated diagrams) or lmcad (3D renders); lmscript glues them, reading the CSV files back where a figure needs
 derived numbers.
@@ -176,3 +177,9 @@ cylinders; the source is a point or a disc, isotropic, a pencil beam or a cone. 
 
 MIT ([LICENSE](LICENSE)). The embedded cross sections are NIST XCOM data (public data of the U.S.
 Government, cited in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)).
+
+Each invocation returns one SDK-framed result: exit 0 success, 2 CLI/metadata,
+3 load/run, 4 application/output failure. Every part loads before any execute;
+builders stop at the first failure. Dry mode validates without running physics
+or file operations. `rad.print` uses stderr; output data is passed through files
+read after `r.ok`. Renderer calls require compatible local binaries.

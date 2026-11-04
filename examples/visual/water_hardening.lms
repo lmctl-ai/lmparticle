@@ -18,10 +18,9 @@ for (i in range(0, 21)) {
 }
 rad.save_text("build/visuals/water_hardening.csv",rows);
 end _lmcode_
-savedsl(compute, "build/visuals/water_hardening-compute.dslb");
-r = system ${dsl_cli(compute)} --lmcode build/visuals/water_hardening-compute.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
-draw = _lmcode_ cli="lmplot" install="github:lmctl-ai/lmplot@latest";
+r = run_lmcode(compute);
+assert(r.ok, json_stringify(r));
+draw = _lmcode_ cli="lmplot";
 plot.png("docs/images/water_hardening.png", 900, 560);
 plot.cmd("set grid; set key outside top center horizontal");
 plot.cmd("set title 'Water preferentially attenuates the softer beam'; set xlabel 'Water thickness (cm)'; set ylabel 'Uncollided transmission'; set logscale y");
@@ -29,8 +28,7 @@ plot.cmd("plot 'build/visuals/water_hardening.csv' using 1:4 with lines lw 2 lc 
 plot.close();
 
 end _lmcode_
-savedsl(draw, "build/visuals/water_hardening-draw.dslb");
-r = system ${dsl_cli(draw)} --lmcode build/visuals/water_hardening-draw.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
+r = run_lmcode(draw);
+assert(r.ok, json_stringify(r));
 
 println("wrote docs/images/water_hardening.png");

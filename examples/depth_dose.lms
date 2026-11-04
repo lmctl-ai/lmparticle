@@ -1,7 +1,6 @@
 # Energy deposited layer by layer in a 30 cm water phantom by a Co-60 beam (1.173 and 1.332 MeV): a kerma depth profile.
 mkdir("build/examples");
 mkdir("docs/images");
-out = ARGV.len() > 0 ? ARGV[0] : "build/depth_dose.dslb";
 p = _lmcode_ cli="lmparticle" install="github:lmctl-ai/lmparticle@latest";
 let water = rad.builtin("water");
 let g = rad.geometry();
@@ -22,18 +21,14 @@ rad.assert_true(r.deposited("z0") > 2.0 * r.deposited("z29"));
 rad.assert_close(r.total_deposited() + r.escaped_energy(), r.source_energy(), 0.000000001);
 rad.print("absorbed " + str(r.total_deposited() / r.source_energy()) + " of the beam energy");
 end _lmcode_
-savedsl(p, out);
-if (ARGV.len() == 0) {
-  r = system ${dsl_cli(p)} --lmcode ${out};
-  assert(r.code == 0, r.stdout + r.stderr);
-  plot = _lmcode_ cli="lmplot" install="github:lmctl-ai/lmplot@latest";
+  r = run_lmcode(p);
+  assert(r.ok, json_stringify(r));
+  plot = _lmcode_ cli="lmplot";
   plot.png("docs/images/depth_dose.png", 900, 560);
   plot.cmd("set title 'Co-60 beam in water: kerma depth profile (no electron transport: no build-up region)'; set xlabel 'Depth (cm)'; set ylabel 'Energy transferred to electrons per cm layer (MeV/photon)'; set grid; set key off");
   plot.cmd("plot 'build/examples/depth_dose.csv' using 1:2:3 with yerrorbars pt 7 lc rgb '#1f77b4'");
   plot.close();
 end _lmcode_
-  savedsl(plot, "build/depth_dose-plot.dslb");
-  r = system ${dsl_cli(plot)} --lmcode build/depth_dose-plot.dslb;
-  assert(r.code == 0, r.stdout + r.stderr);
+  r = run_lmcode(plot);
+  assert(r.ok, json_stringify(r));
   println("wrote docs/images/depth_dose.png");
-}

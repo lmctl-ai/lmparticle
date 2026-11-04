@@ -8,10 +8,10 @@ Measured 2026-10-23, x86_64 Linux (WSL2), 4 cores, GCC, Ninja.
   the registrations; embedded schema byte-identical; host registry equals compiler signatures; notices; runtime
   linkage allowlist; 15 programs (11 tests, 4 examples) compile and run and pass their own asserts; 12 CSV result files
   byte-identical on rerun; 37 error snippets exit 3 with a message naming the problem; the memory-budget runaway exits 3; the two lmparticle+lmplot
-  pipelines when `lmplot` is on `PATH` or `LMPARTICLE_TEST_NETWORK=1`; dry run writes nothing; usage exit codes.
+  pipelines when compatible `lmplot` is already on `PATH`; dry run writes nothing; usage exit codes.
 - Speed: roughly 1-3 million photon histories per second in simple geometries.
 - Run a program by hand: `lmscript examples/shielding.lms` (compiles, binds to `lmparticle` on PATH).
 
 ## Native host flag contract
 
-The host accepts only the lmcode option family, with no retired aliases. The full gate checks exact schema/signature output, new loader routing and rejection before file effects in scratch HOME. SDK20325f7 is synchronized through the owner script for actual source-compiler v6 capabilities; package metadata alone is insufficient. Internal DSLB and .dslb names remain.
+The host accepts only the lmcode option family, with no retired aliases. The full gate checks exact schema/signature output, new loader routing and rejection before file effects in scratch HOME. SDK20325f7 is synchronized through the owner script for actual source-compiler v6 capabilities; package metadata alone is insufficient. Internal DSLB v6 remains; compiler inputs are private.

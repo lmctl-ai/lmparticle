@@ -20,10 +20,9 @@ for (i in range(0, 25)) {
 }
 rad.save_text("build/visuals/shield_buildup.csv",rows);
 end _lmcode_
-savedsl(compute, "build/visuals/shield_buildup-compute.dslb");
-r = system ${dsl_cli(compute)} --lmcode build/visuals/shield_buildup-compute.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
-draw = _lmcode_ cli="lmplot" install="github:lmctl-ai/lmplot@latest";
+r = run_lmcode(compute);
+assert(r.ok, json_stringify(r));
+draw = _lmcode_ cli="lmplot";
 plot.png("docs/images/shield_buildup.png", 900, 560);
 plot.cmd("set grid; set key outside top center horizontal");
 plot.cmd("set title 'Scattered photons build up behind a lead shield'; set xlabel 'Lead thickness (cm)'; set ylabel 'Forward crossings per source photon'; set logscale y; set yrange [0.01:1.2]; set xrange [0:3]");
@@ -37,9 +36,8 @@ for (i in range(0, 25)) {
   plot.close();
 }
 end _lmcode_
-savedsl(draw, "build/visuals/shield_buildup-draw.dslb");
-r = system ${dsl_cli(draw)} --lmcode build/visuals/shield_buildup-draw.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
+r = run_lmcode(draw);
+assert(r.ok, json_stringify(r));
 if (which("ffmpeg") != null) {
   r = system ffmpeg -v error -y -framerate 8 -start_number 1000 -i build/visuals/shield-frame-%04d.png -filter_complex "[0:v]split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 docs/images/shield-buildup.gif;
   assert(r.code == 0, r.stderr);

@@ -38,9 +38,8 @@ for (mode in range(0, 2)) {
 }
 rad.save_text("build/visuals/convergence.csv", rows);
 end _lmcode_
-savedsl(compute, "build/visuals/convergence-compute.dslb");
-r = system ${dsl_cli(compute)} --lmcode build/visuals/convergence-compute.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
+r = run_lmcode(compute);
+assert(r.ok, json_stringify(r));
 vals = [[], []];
 b = 0; blank = false;
 for (line in read_lines("build/visuals/convergence.csv")) {
@@ -58,7 +57,7 @@ println(f"kerma behind 5 HVL of lead: analog {a} +- {ea}, implicit capture {ia} 
 assert(abs(a - ia) < 4.0 * (ea + ei), "both estimators agree");
 assert(ei < ea, "implicit capture reduces the error");
 gain = round((ea / ei) * (ea / ei) * 10) / 10;
-draw = _lmcode_ cli="lmplot" install="github:lmctl-ai/lmplot@latest";
+draw = _lmcode_ cli="lmplot";
 plot.png("docs/images/convergence.png", 900, 560);
 plot.cmd("set multiplot layout 1,2 title 'Kerma behind 5 half-value layers of lead (Cs-137): Monte Carlo convergence' font ',12'");
 plot.cmd("set logscale xy; set grid; set xlabel 'Histories N'; set key bottom left; set format y '%.0e'; set xrange [600:1500000]");
@@ -69,7 +68,6 @@ plot.cmd("plot 'build/visuals/convergence.csv' index 0 using ($2*0.9):3:4 with y
 plot.cmd("unset multiplot");
 plot.close();
 end _lmcode_
-savedsl(draw, "build/visuals/convergence-draw.dslb");
-r = system ${dsl_cli(draw)} --lmcode build/visuals/convergence-draw.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
+r = run_lmcode(draw);
+assert(r.ok, json_stringify(r));
 println("wrote docs/images/convergence.png");

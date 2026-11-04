@@ -1,5 +1,4 @@
 # Buildup: scattered photons add to the uncollided beam, more so in thick low-Z shields (counts of forward crossings of the exit plane).
-out = ARGV.len() > 0 ? ARGV[0] : "build/buildup.dslb";
 p = _lmcode_ cli="lmparticle";
 let water = rad.builtin("water");
 let pb = rad.builtin("lead");
@@ -30,4 +29,5 @@ rad.assert_true(rl.plane_count("e") / rl.plane_uncollided("e") < 0.8 * rw.plane_
 # transmitted energy per crossing photon is below the source energy in the thick shield (degraded spectrum)
 rad.assert_true(rw.plane_energy("e") / rw.plane_count("e") < 0.5);
 end _lmcode_
-savedsl(p, out);
+r = run_lmcode(p);
+require(r.ok, json_stringify(r));

@@ -1,5 +1,4 @@
 # Embedded NIST XCOM tables and the mixture rule, against published XCOM values (mass attenuation with coherent scattering, cm2/g).
-out = ARGV.len() > 0 ? ARGV[0] : "build/cross_sections.dslb";
 p = _lmcode_ cli="lmparticle";
 let w = rad.builtin("water");
 rad.assert_close(w.mu_mass(0.01), 5.329, 0.002);
@@ -55,4 +54,5 @@ rad.assert_true(hw.mu_mass(1.0) > 0.12);
 hw.element("O", 0.888106);
 rad.assert_close(hw.mu_mass(1.0), w.mu_mass(1.0), 0.0000001);
 end _lmcode_
-savedsl(p, out);
+r = run_lmcode(p);
+require(r.ok, json_stringify(r));

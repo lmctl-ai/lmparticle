@@ -15,10 +15,9 @@ for (i in range(0,4)) {
 }
 rad.save_text("build/visuals/shield_geometry.csv",rows);
 end _lmcode_
-savedsl(compute,"build/visuals/shield_geometry-compute.dslb");
-r=system ${dsl_cli(compute)} --lmcode build/visuals/shield_geometry-compute.dslb;
-assert(r.code==0,r.stdout+r.stderr);
-draw=_lmcode_ cli="lmcad" install="github:lmctl-ai/lmcad@latest";
+r=run_lmcode(compute);
+assert(r.ok,json_stringify(r));
+draw=_lmcode_ cli="lmcad";
 scene.background(0.035,0.055,0.095);
 scene.ambient(0.32);
 scene.supersample(2);
@@ -36,7 +35,6 @@ for(i in range(0,rows.len())) {
 scene.camera(38.0,6.0,7.0,11.0,0.0,0.0,0.6);
 scene.render_png("docs/images/shield_geometry.png",900,560);
 end _lmcode_
-savedsl(draw,"build/visuals/shield_geometry-draw.dslb");
-r=system ${dsl_cli(draw)} --lmcode build/visuals/shield_geometry-draw.dslb;
-assert(r.code==0,r.stdout+r.stderr);
+r=run_lmcode(draw);
+assert(r.ok,json_stringify(r));
 println("wrote docs/images/shield_geometry.png");

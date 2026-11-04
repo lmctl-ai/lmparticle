@@ -30,6 +30,13 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ] && command -v ninja >/dev/null 2>&1; the
 cmake -S . -B "$BUILD_DIR" $GEN -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$BUILD_DIR" --parallel "${BUILD_JOBS:-4}" >"$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log" >&2; fail "build"; }
 ok "build"
+export LMSCRIPT_BIN="$LMSCRIPT"
+export LMPARTICLE_HOST="$(cd "$BUILD_DIR" && pwd)/$(basename "$HOST")"
+case "$UNAME_S" in MINGW*|MSYS*|CYGWIN*) export LMPARTICLE_HOST="$(cd "$BUILD_DIR" && pwd -W | tr '\\' '/')/$(basename "$HOST")";; esac
+run_prog() { python3 tests/invocation.py "$@"; }
+capture_prog() { run_prog --capture-only --capture "$WORK/$1.capture" "$WORK/$1.lms" >/dev/null; }
+printf 's = load_schema(cli="lmparticle");\n' >"$WORK/discover.lms"
+"$LMSCRIPT" "$WORK/discover.lms" >/dev/null || fail "host schema discovery"
 python3 tests/check-host-flags.py schema/lmparticle.dsl.json "$HOST" || fail "hard host flag cutover"
 ctest --test-dir "$BUILD_DIR" --output-on-failure || fail "native physics core tests"
 ok "native physics core regression tests"
@@ -41,17 +48,18 @@ ok "--version prints exactly '$want_version'"
 python3 scripts/gen-schema.py >/dev/null && git diff --quiet -- schema/lmparticle.dsl.json 2>/dev/null || ! git rev-parse --git-dir >/dev/null 2>&1 || fail "schema/lmparticle.dsl.json is stale: run scripts/gen-schema.py"
 ok "schema matches the registrations in cpp/main.cpp"
 python3 scripts/check-visuals.py || fail "visual assets"
-if { command -v lmplot >/dev/null 2>&1 && command -v lmcad >/dev/null 2>&1; } || [ "${LMPARTICLE_TEST_NETWORK:-}" = 1 ]; then
+if lmplot --lmcode-schema --json >/dev/null 2>&1 && lmcad --lmcode-schema --json >/dev/null 2>&1 && lmdraw --lmcode-schema --json >/dev/null 2>&1; then
   examples/render-all.sh || fail "visual examples"
 else
-  ok "visual examples skipped (lmplot/lmcad unavailable, LMPARTICLE_TEST_NETWORK unset)"
+  ok "visual examples skipped (compatible lmplot/lmcad/lmdraw unavailable)"
 fi
 "$HOST" --lmcode-schema --json >"$WORK/schema.json" || fail "embedded schema print"
 cmp -s "$WORK/schema.json" schema/lmparticle.dsl.json || fail "embedded schema differs from schema/lmparticle.dsl.json"
 ok "--lmcode-schema --json prints byte-identical embedded schema bytes"
 diff -u <("$LMSCRIPT" --lmcode-signatures schema/lmparticle.dsl.json) <("$HOST" --lmcode-signatures) || fail "host/compiler signatures differ"
 ok "host registry matches compiler signatures"
-"$HOST" --notices | grep -q "XCOM" || fail "--notices missing third-party text"
+"$HOST" --notices >"$WORK/notices.txt" || fail "--notices output"
+grep -q "XCOM" "$WORK/notices.txt" || fail "--notices missing third-party text"
 ok "--notices prints the third-party license texts"
 
 case "$UNAME_S" in
@@ -81,14 +89,21 @@ mkdir -p build/examples
 n=0
 for src in tests/*.lms examples/*.lms; do
   name="$(basename "$src" .lms)"
-  "$LMSCRIPT" "$src" "build/$name.dslb" >"$WORK/$name.log" 2>&1 || { cat "$WORK/$name.log" >&2; fail "$name compile"; }
+  run_prog --check "$src" >"$WORK/$name.log" 2>&1 || { cat "$WORK/$name.log" >&2; fail "$name compile"; }
+  run_prog --capture-only --capture "$WORK/$name.capture" "$src" >"$WORK/$name.capture.log" 2>&1 || { cat "$WORK/$name.capture.log" >&2; fail "$name capture"; }
+  python3 - "$WORK/$name.capture/0.lmcode" schema/lmparticle.dsl.json <<'PYBYTE'
+import hashlib,pathlib,sys
+b=pathlib.Path(sys.argv[1]).read_bytes()
+assert b[:6] == b'DSLB\0\6'
+assert b[6:38] == hashlib.sha256(pathlib.Path(sys.argv[2]).read_bytes()).digest()
+PYBYTE
   n=$((n+1))
 done
 ok "$n programs compile as bytecode v6"
 for src in tests/*.lms examples/*.lms; do
   name="$(basename "$src" .lms)"
-  "$HOST" --lmcode "build/$name.dslb" >"$WORK/$name.out" 2>"$WORK/$name.err" || { cat "$WORK/$name.out" "$WORK/$name.err" >&2; fail "$name run"; }
-  grep -q '"ok": true' "$WORK/$name.out" || { cat "$WORK/$name.out" >&2; fail "$name did not report ok"; }
+  "$HOST" --lmcode "$WORK/$name.capture/0.lmcode" >"$WORK/$name.out" 2>"$WORK/$name.err" || { cat "$WORK/$name.out" "$WORK/$name.err" >&2; fail "$name run"; }
+  grep -q '"ok":true' "$WORK/$name.out" || { cat "$WORK/$name.out" >&2; fail "$name did not report ok"; }
 done
 ok "$n programs run and pass their own assertions"
 
@@ -96,7 +111,7 @@ ok "$n programs run and pass their own assertions"
 for f in build/*.csv build/examples/*.csv; do echo "$(sha "$f") $f"; done >"$WORK/before.txt"
 for src in tests/*.lms examples/*.lms; do
   name="$(basename "$src" .lms)"
-  "$HOST" --lmcode "build/$name.dslb" >/dev/null 2>&1 || fail "$name rerun"
+  "$HOST" --lmcode "$WORK/$name.capture/0.lmcode" >/dev/null 2>&1 || fail "$name rerun"
 done
 for f in build/*.csv build/examples/*.csv; do echo "$(sha "$f") $f"; done >"$WORK/after.txt"
 cmp -s "$WORK/before.txt" "$WORK/after.txt" || fail "result files differ on rerun"
@@ -105,13 +120,12 @@ ok "all $(wc -l <"$WORK/after.txt" | tr -d ' ') result files are byte-identical 
 # Error paths: each snippet must fail the run with exit 3 and a message naming the problem.
 expect_error() { # name, snippet, expected message fragment
   cat >"$WORK/$1.lms" <<LMS
-p = _dsl_ cli="lmparticle";
+p = _lmcode_ cli="lmparticle";
 $2
-end _dsl_
-savedsl(p, "$WORK/$1.dslb");
+end _lmcode_
 LMS
-  "$LMSCRIPT" "$WORK/$1.lms" >/dev/null 2>"$WORK/$1.cerr" || { cat "$WORK/$1.cerr" >&2; fail "$1 compile"; }
-  set +e; out="$("$HOST" --lmcode "$WORK/$1.dslb" 2>/dev/null)"; code=$?; set -e
+  run_prog --check "$WORK/$1.lms" >/dev/null 2>"$WORK/$1.cerr" || { cat "$WORK/$1.cerr" >&2; fail "$1 compile"; }
+  set +e; out="$(run_prog "$WORK/$1.lms" 2>/dev/null)"; code=$?; set -e
   [ "$code" = 3 ] || fail "$1: exit code $code, expected 3 ($out)"
   echo "$out" | grep -q "$3" || fail "$1: message lacks '$3': $out"
 }
@@ -159,7 +173,7 @@ ok "errors stop with exit 3 and clear messages (37 cases)"
 # message on stderr and in the JSON line) instead of exhausting the machine. A small budget everywhere;
 # on Linux also the default 4096 MiB under a 6 GiB address-space limit (ulimit only here, never in the host).
 cat >"$WORK/runaway.lms" <<LMS
-p = _dsl_ cli="lmparticle";
+p = _lmcode_ cli="lmparticle";
 let g = rad.geometry();
 g.slab("a", rad.builtin("water"), 0.0, 1.0);
 let s = rad.source();
@@ -175,26 +189,25 @@ while (i < 1000000) {
   let r = sim.run(1);
   i = i + 1;
 }
-end _dsl_
-savedsl(p, "$WORK/runaway.dslb");
+end _lmcode_
 LMS
-"$LMSCRIPT" "$WORK/runaway.lms" >/dev/null || fail "runaway.lms compile"
-set +e; out="$(LMPARTICLE_MAX_MEMORY_MB=64 "$HOST" --lmcode "$WORK/runaway.dslb" 2>"$WORK/runaway.err")"; code=$?; set -e
+capture_prog runaway || fail "runaway.lms compile"
+set +e; out="$(LMPARTICLE_MAX_MEMORY_MB=64 "$HOST" --lmcode "$WORK/runaway.capture/0.lmcode" 2>"$WORK/runaway.err")"; code=$?; set -e
 [ "$code" = 3 ] || fail "runaway loop under LMPARTICLE_MAX_MEMORY_MB=64: exit $code, expected 3 ($out)"
 echo "$out" | grep -q "memory budget exceeded" || fail "runaway loop: JSON lacks the budget message: $out"
 grep -q "LMPARTICLE_MAX_MEMORY_MB" "$WORK/runaway.err" || fail "runaway loop: no budget message on stderr"
-set +e; LMPARTICLE_MAX_MEMORY_MB=-5 "$HOST" --lmcode "$WORK/runaway.dslb" >/dev/null 2>"$WORK/badenv.err"; code=$?; set -e
+set +e; LMPARTICLE_MAX_MEMORY_MB=-5 "$HOST" --lmcode "$WORK/runaway.capture/0.lmcode" >/dev/null 2>"$WORK/badenv.err"; code=$?; set -e
 [ "$code" = 2 ] && grep -q "positive whole number" "$WORK/badenv.err" || fail "bad LMPARTICLE_MAX_MEMORY_MB: exit $code"
 if [ "$UNAME_S" = Linux ]; then
-  set +e; out="$(ulimit -v 6291456; "$HOST" --lmcode "$WORK/runaway.dslb" 2>/dev/null)"; code=$?; set -e
+  set +e; out="$(ulimit -v 6291456; "$HOST" --lmcode "$WORK/runaway.capture/0.lmcode" 2>/dev/null)"; code=$?; set -e
   [ "$code" = 3 ] && echo "$out" | grep -q "limit 4096 MiB" || fail "runaway loop with the default budget under ulimit -v 6 GiB: exit $code ($out)"
   ok "memory budget: runaway loop stops at 64 MiB and at the default 4096 MiB (under ulimit -v 6 GiB)"
 else
   ok "memory budget: runaway loop stops at LMPARTICLE_MAX_MEMORY_MB=64 (default-budget run is Linux-only)"
 fi
 
-# Combined pipelines (lmparticle simulates, lmplot draws). Need lmplot on PATH, or network for install=.
-if command -v lmplot >/dev/null 2>&1 || [ "${LMPARTICLE_TEST_NETWORK:-}" = 1 ]; then
+# Combined pipelines require a compatible lmplot already on PATH.
+if lmplot --lmcode-schema --json >/dev/null 2>&1; then
   for name in shielding_plot detector_spectrum; do
     rm -f "build/examples/$name.png"
     "$LMSCRIPT" "examples/combo/$name.lms" >"$WORK/combo-$name.log" 2>&1 || { cat "$WORK/combo-$name.log" >&2; fail "combo example $name"; }
@@ -202,14 +215,14 @@ if command -v lmplot >/dev/null 2>&1 || [ "${LMPARTICLE_TEST_NETWORK:-}" = 1 ]; 
   done
   ok "lmparticle + lmplot pipelines draw the shielding curve and the detector spectrum"
 else
-  ok "combo examples skipped (no lmplot, LMPARTICLE_TEST_NETWORK unset)"
+  ok "combo examples skipped (no compatible lmplot on PATH)"
 fi
 
 # Dry run loads/verifies bytecode without executing the simulation or writing CSV.
 rm -f build/examples/shielding.csv
-"$HOST" --dry-run --lmcode build/shielding.dslb >"$WORK/dry.out" || fail "dry run"
+"$HOST" --dry-run --lmcode "$WORK/shielding.capture/0.lmcode" >"$WORK/dry.out" || fail "dry run"
 [ ! -e build/examples/shielding.csv ] || fail "dry run created CSV"
-"$HOST" --lmcode build/shielding.dslb >/dev/null || fail "restore example CSV"
+"$HOST" --lmcode "$WORK/shielding.capture/0.lmcode" >/dev/null || fail "restore example CSV"
 ok "dry run verifies without writing outputs"
 
 for flags in '--unknown' '--version extra' '--lmcode-schema --bogus' '--dry-run' '--lmcode --bogus'; do
@@ -223,7 +236,7 @@ for flags in '--unknown' '--version extra' '--lmcode-schema --bogus' '--dry-run'
 done
 ok "invalid CLI combinations use exit 2"
 
-set +e; "$HOST" --lmcode "$WORK/does-not-exist.dslb" >/dev/null 2>&1; code=$?; set -e
+set +e; "$HOST" --lmcode "$WORK/does-not-exist.lmcode" >/dev/null 2>&1; code=$?; set -e
 [ "$code" = 3 ] || fail "missing bytecode exit code $code, expected 3"
 set +e; "$HOST" >/dev/null 2>&1; code=$?; set -e
 [ "$code" = 2 ] || fail "usage exit code $code, expected 2"
@@ -239,11 +252,14 @@ w=pathlib.Path(sys.argv[1])
 read=lambda name:set((w/name).read_text().splitlines())
 assert read('std-registry.sig')-read('std-builtins.sig') == read('std-host-only.sig'), 'host-only registry drift'
 schema=str(pathlib.Path('schema/lmparticle.dsl.json').resolve()).replace('\\','/')
-out=str(w/'std-probe.dslb').replace('\\','/')
-(w/'std-probe.lms').write_text('p = _lmcode_ schema='+json.dumps(schema)+';\nlet values = str_list().add("abc");\nif (str_len(values.at(0)) != 3) { let bad = int_list().at(0); }\nend _lmcode_\nsavedsl(p, '+json.dumps(out)+');\n')
+(w/'std-probe.lms').write_text('p = _lmcode_ schema='+json.dumps(schema)+';\nlet values = str_list().add("abc");\nif (str_len(values.at(0)) != 3) { let bad = int_list().at(0); }\nend _lmcode_\n')
 PYSTD
-"$LMSCRIPT" "$WORK/std-probe.lms" > "$WORK/std-probe.log" 2>&1 || { cat "$WORK/std-probe.log"; fail "implicit std compile"; }
-"$HOST" --lmcode "$WORK/std-probe.dslb" > "$WORK/std-run.log" 2>&1 || { cat "$WORK/std-run.log"; fail "implicit std runtime"; }
+run_prog "$WORK/std-probe.lms" > "$WORK/std-run.log" 2>&1 || { cat "$WORK/std-run.log"; fail "implicit std runtime"; }
+grep -q '"ok":true' "$WORK/std-run.log" || fail "implicit std success envelope"
 ok "host-only signatures and implicit std runtime"
 
+python3 tests/protocol.py "$WORK" || fail "invocation protocol"
+ok "one frame, builder order, load-before-effects and dry passivity"
+python3 tests/example-data.py || fail "offline visual calculations"
+ok "offline visual calculations and file handoffs"
 echo "all $pass checks passed"

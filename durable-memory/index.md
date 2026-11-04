@@ -1,6 +1,6 @@
 # lmparticle durable memory
 
-`lmparticle` is a static, dependency-free lmscript `_dsl_` host for radiation transport, NIST XCOM photon/electron attenuation, dosimetry, and shielding simulation.
+`lmparticle` is a static, dependency-free lmscript `_lmcode_` host for radiation transport, NIST XCOM photon/electron attenuation, dosimetry, and shielding simulation.
 Repository: https://github.com/lmctl-ai/lmparticle.
 
 ## 60-second takeover
@@ -37,8 +37,8 @@ scripts/sync-sdk.sh                   # Refetches pinned cpp/dslvm.hpp and verif
 ## Adding an example or function
 
 ### Adding an example
-1. Create `examples/<name>.lms` using `_dsl_ cli="lmparticle" install="github:lmctl-ai/lmparticle@latest"`.
-2. Run script: `build/lmparticle run examples/<name>.lms` or via `lmscript`.
+1. Create `examples/<name>.lms` using `_lmcode_ cli="lmparticle" install="github:lmctl-ai/lmparticle@latest"`.
+2. Run script: `PATH="$PWD/build:$PATH" lmscript examples/<name>.lms`.
 3. Add the example to `./test.sh` test run list.
 4. Save visual output to `docs/images/<name>.png` and update `README.md` demo table with `lmctl autorun` command.
 
@@ -51,4 +51,6 @@ scripts/sync-sdk.sh                   # Refetches pinned cpp/dslvm.hpp and verif
 
 Releases are triggered automatically on push of a `v*` tag. The release workflow builds across Linux x64/arm64, macOS x64/arm64, and Windows x64, publishing platform binaries with `SHA256SUMS`, `LICENSE`, and `THIRD_PARTY_NOTICES`. See `next-release-version.md` before tagging.
 
-Compiler >=0.2.420 resolves std from the pinned SDK bundle by default; host schema bytes remain host-only, with full and `--without-std` parity plus a standard-only runtime probe in `test.sh`.
+Compiler >=0.2.460 resolves std from the pinned SDK bundle by default; host schema bytes remain host-only, with full and `--without-std` parity plus a standard-only runtime probe in `test.sh`.
+
+- [11-invocation-envelope.md](11-invocation-envelope.md): framing, dry passivity and file handoffs.

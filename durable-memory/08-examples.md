@@ -19,7 +19,7 @@ layer_order, shield_geometry. Captions give raw-main `lmctl autorun` commands. E
 released hosts, executes its bytecode and creates images in its current working directory.
 An explicit output argument to the original scripts keeps their compile-only test interface.
 
-Run `LMPARTICLE_TEST_NETWORK=1 examples/render-all.sh` to regenerate every committed image.
+Run `examples/render-all.sh (compatible lmplot/lmcad/lmdraw required on PATH)` to regenerate every committed image.
 The pipeline is lmparticle (XCOM coefficients or seeded transport) → CSV under ignored
 `build/visuals/` or `build/examples/` → lmplot measurements / lmcad finite shield geometry.
 Shield geometry shows four separate simulations; brighter exit-beam glyphs encode higher

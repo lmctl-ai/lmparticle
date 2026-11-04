@@ -8,6 +8,7 @@
 mkdir("build/visuals");
 mkdir("docs/images");
 compute = _lmcode_ cli="lmparticle" install="github:lmctl-ai/lmparticle@latest";
+file_write("build/visuals/buildup_factor-output.txt", "");
 let rows = "";
 for (m in range(0, 3)) {
   let mat = rad.builtin("water");
@@ -33,7 +34,7 @@ for (m in range(0, 3)) {
     let unc = r.deposited_uncollided("s" + str(k));
     let b = total / unc;
     rows = rows + str(m) + " " + str(d) + " " + str(b) + " " + str(b * (r.deposited_err("s" + str(k)) / total + r.deposited_uncollided_err("s" + str(k)) / unc)) + "\n";
-    rad.print("material " + str(m) + " at " + str(d) + " mfp: B = " + str(b));
+    file_append("build/visuals/buildup_factor-output.txt", ("material " + str(m) + " at " + str(d) + " mfp: B = " + str(b)) + "\n");
     if (m == 0 && k == 0) { rad.assert_true(b > 1.7 && b < 2.5); }
     if (m == 0 && k == 1) { rad.assert_true(b > 3.0 && b < 4.3); }
     if (m == 2 && k == 1) { rad.assert_true(b < 2.5); }   # lead builds up far less than water (3.6) at 2 mfp
@@ -42,12 +43,12 @@ for (m in range(0, 3)) {
 }
 rad.save_text("build/visuals/buildup_factor.csv", rows);
 end _lmcode_
-savedsl(compute, "build/visuals/buildup_factor-compute.dslb");
-r = system ${dsl_cli(compute)} --lmcode build/visuals/buildup_factor-compute.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
-print(r.stdout);
+r = run_lmcode(compute);
+assert(r.ok, json_stringify(r));
+output = read_file("build/visuals/buildup_factor-output.txt");
+print(output);
 write("build/visuals/buildup_published.csv", "1 2.08\n2 3.62\n");
-draw = _lmcode_ cli="lmplot" install="github:lmctl-ai/lmplot@latest";
+draw = _lmcode_ cli="lmplot";
 plot.png("docs/images/buildup_factor.png", 900, 560);
 plot.cmd("set title 'Buildup factor of a 1 MeV point isotropic source in an infinite medium (kerma in the medium itself)'");
 plot.cmd("set xlabel 'Depth (mean free paths)'; set ylabel 'Buildup factor B = total kerma / uncollided kerma'; set grid; set key top left; set xrange [0:7.5]; set yrange [1:*]");
@@ -55,7 +56,6 @@ plot.cmd("set label 1 at 1.15,2.08 left 'ANS-6.4.3 water: 2.08' font ',9' tc rgb
 plot.cmd("plot 'build/visuals/buildup_factor.csv' index 0 using 2:3:4 with yerrorlines pt 7 lw 2 lc rgb '#1f77b4' title 'water', '' index 1 using 2:3:4 with yerrorlines pt 5 lw 2 lc rgb '#7f7f7f' title 'iron', '' index 2 using 2:3:4 with yerrorlines pt 9 lw 2 lc rgb '#d62728' title 'lead', 'build/visuals/buildup_published.csv' using 1:2 with points pt 12 ps 2 lw 2 lc rgb '#333333' title 'published (water, exposure, ANS-6.4.3)'");
 plot.close();
 end _lmcode_
-savedsl(draw, "build/visuals/buildup_factor-draw.dslb");
-r = system ${dsl_cli(draw)} --lmcode build/visuals/buildup_factor-draw.dslb;
-assert(r.code == 0, r.stdout + r.stderr);
+r = run_lmcode(draw);
+assert(r.ok, json_stringify(r));
 println("wrote docs/images/buildup_factor.png");
