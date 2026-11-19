@@ -8,6 +8,13 @@ made by the example it links to; run the command under it from any empty directo
 [![Latest release](https://img.shields.io/github/v/release/lmctl-ai/lmparticle?label=release)](https://github.com/lmctl-ai/lmparticle/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+## Documentation
+
+- [Quick reference](https://www.lmctl.com/tools/lmparticle/)
+- [LLM skill](https://www.lmctl.com/tools/lmparticle/skill.html)
+- [Guide](https://www.lmctl.com/tools/lmparticle/guide.html)
+- [Reference](https://www.lmctl.com/tools/lmparticle/reference.html)
+
 ### Shielding design
 
 | Tenth-value layers | Source in a lead pot | Streaming through a slit |
