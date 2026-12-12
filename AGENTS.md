@@ -2,6 +2,14 @@
 
 lmparticle is a single-executable lmscript `_lmcode_` host for seeded Monte Carlo photon transport with NIST XCOM cross sections (shielding, detectors, imaging, dosimetry). It has no third-party source.
 
+## Relationships
+
+```repo-map
+repo: lmctl-ai/lmparticle
+depends_on: lmctl-ai/lmcode-cpp, lmctl-ai/lmplot
+dependents: lmctl-ai/lmgallery
+```
+
 ## Start here
 
 - Read `durable-memory/index.md` first: it has a 60-second takeover, a document map and the build, test, CI and release notes.
